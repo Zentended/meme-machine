@@ -101,18 +101,22 @@ async function search(){
   const ticket=nextRound(), query=$('q').value.trim(), selected=mode();
   const ranked=match.rank(query,selected,catalog);
   localQueue=false;
-  if(ranked.matched||ranked.defaulted||selected==='video'||[...query].length>50||!MM_CONFIG.giphyClientKey||!navigator.onLine){
-    queue(ranked.items,0,ranked.matched||ranked.defaulted?'':'Starter catalog · no close match');
-    releaseFile(); return;
+  // Never auto-play unrelated media. An unmatched utterance is a valid silent result.
+  if(!ranked.matched && !ranked.defaulted && (selected==='video'||[...query].length>50||!MM_CONFIG.giphyClientKey||!navigator.onLine)){
+    stopMedia();setExpanded(false);results=[];releaseFile();
+    say('No matching reaction. Staying quiet.');return;
+  }
+  if(ranked.matched||ranked.defaulted){
+    queue(ranked.items,0);releaseFile();return;
   }
   stopMedia();releaseFile();setExpanded(false);
   $('fire').setAttribute('aria-busy','true');say('Looking for a reaction…');
   try{
     const items=await provider(query,ticket);
     if(ticket!==round)return;
-    if(items.length)queue(items);else queue(ranked.items,0,'Starter catalog · no close match');
+    if(items.length)queue(items);else {results=[];say('No matching reaction. Staying quiet.');}
   } catch {
-    if(ticket===round)queue(ranked.items,0,'Starter catalog · live GIF search unavailable');
+    if(ticket===round){results=[];say('Live GIF search unavailable. No reaction played.');}
   } finally {if(ticket===round)$('fire').removeAttribute('aria-busy');}
 }
 function next(){
