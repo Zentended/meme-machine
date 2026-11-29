@@ -1,6 +1,6 @@
 # North’s Big Red Button · Meme Machine 0.6
 
-**0.6.1 integration candidate. Not deployed.** Keeps the original button, bundled sounds and browser-direct GIF search. It does not restore the legacy server relay or enable live Clips search.
+**0.6.2 hybrid preview.** The original button keeps bundled audio and browser-direct GIF search. Find more clips on YouTube and save a cue and time range on this device. It does not restore the old server relay or enable GIPHY Clips.
 
 ## What works without a provider
 

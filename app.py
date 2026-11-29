@@ -31,11 +31,11 @@ def privacy():
 
 
 # Distinct pathnames bypass older cache-first workers during rollout and rollback.
-@app.get("/assets/0.6.1/<name>")
+@app.get("/assets/0.6.2/<name>")
 def release_asset(name):
-    if name == "shell.html":
-        return send_from_directory(ROOT, "index.html")
-    if name not in {"app.js", "matcher.js", "catalog.js"}:
+    if name in {"shell.html", "privacy.html"}:
+        return send_from_directory(ROOT, "index.html" if name == "shell.html" else name)
+    if name not in {"app.js", "matcher.js", "catalog.js", "youtube.js", "app.css"}:
         abort(404)
     return send_from_directory(ROOT / "static", name)
 
@@ -55,4 +55,4 @@ def public_browser_config():
 
 @app.get("/health")
 def health():
-    return {"ok": True, "version": "0.6.1"}
+    return {"ok": True, "version": "0.6.2"}

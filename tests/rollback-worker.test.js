@@ -11,7 +11,7 @@ function go(fetch,cached=new Response('cached 0.5'),{path='/',mode='navigate',so
   location:{origin},caches:{open:async()=>({match:async()=>cached})},fetch};
  vm.runInNewContext(source,scope);
  let response;
- handlers.fetch({request:{url:origin+path,method:'GET',mode,headers:new Headers()},respondWith:r=>response=r});
+ handlers.fetch({request:{url:new URL(path,origin).href,method:'GET',mode,headers:new Headers()},respondWith:r=>response=r});
  return response;
 }
 test('a connected visit shows the server release, even with 0.5 cached', async()=>{
@@ -29,11 +29,17 @@ test('a transient server failure can use cache but an actual server response doe
 });
 test('versioned boot scripts are cached offline; rollback page scripts bypass the candidate worker',async()=>{
  const never=()=>{throw new Error('unexpected fetch');};
- for(const script of ['app','matcher','catalog']){
+ for(const script of ['app','matcher','catalog','youtube']){
   const candidate=await go(never,new Response('candidate bytes'),
-    {path:'/assets/0.6.1/'+script+'.js',mode:'cors'});
+    {path:'/assets/0.6.2/'+script+'.js',mode:'cors'});
   assert.equal(await candidate.text(),'candidate bytes');
+  assert.equal(go(never,new Response('not the previous preview script'),{path:'/assets/0.6.1/'+script+'.js',mode:'cors'}),undefined);
   // undefined means the worker didn't intercept the request; the browser goes to the rolled-back server.
   assert.equal(go(never,new Response('not the old script'),{path:'/static/'+script+'.js',mode:'cors'}),undefined);
  }
+});
+
+test('YouTube network requests bypass the app service worker',()=>{
+ const never=()=>{throw new Error('unexpected fetch');};
+ assert.equal(go(never,new Response('never'),{path:'https://www.youtube-nocookie.com/embed/a',mode:'cors'}),undefined);
 });

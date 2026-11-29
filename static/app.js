@@ -1,7 +1,10 @@
 'use strict';
 (() => {
 const $=id=>document.getElementById(id);
-const catalog=window.MM_CATALOG, match=window.MM_MATCH;
+const catalog=window.MM_CATALOG, match=window.MM_MATCH, yt=window.MM_YT;
+const sample=yt?.segment({videoId:'1qNeGSJaQ9Q',cue:"it's alive",title:"It's Alive! · Frankenstein (Movieclips)",start:140,end:155});
+let savedYouTube=[],youtubePlayback=null;
+if(yt){try{savedYouTube=yt.read(localStorage);}catch{}}
 const gifKey=window.MM_CONFIG?.giphyClientKey||'';
 const screen=$('screen'), stage=$('stage');
 let results=[],index=0,current=null,objectUrl=null,request=null,round=0,localQueue=false;
@@ -20,6 +23,8 @@ function setExpanded(expanded,restore=false){
 function stopMedia(){
   const old=stage.querySelector('video');
   activeNode=null;
+  youtubePlayback?.destroy();youtubePlayback=null;
+  $('yt-play-help').hidden=true;$('yt-open').removeAttribute('href');
   $('play-sound').hidden=true;$('play-sound').onclick=null;
   if(old){old.pause();old.removeAttribute('src');old.load();}
   stage.replaceChildren();
@@ -29,9 +34,28 @@ function stopMedia(){
   $('credit').hidden=true;
   current=null;
 }
+function showYouTube(item){
+  if(!navigator.onLine){setExpanded(false,true);say('Saved YouTube reactions need internet. Starter reactions work offline.');return;}
+  const frame=document.createElement('iframe');
+  activeNode=frame;
+  frame.className='youtube-player';frame.title=item.title;
+  frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
+  frame.allowFullscreen=true;
+  frame.referrerPolicy='strict-origin-when-cross-origin';
+  frame.src=yt.embed(item,window.location.origin);
+  stage.append(frame);
+  $('yt-play-help').hidden=false;$('yt-open').href=item.source;
+  $('player-actions').hidden=false;$('replay').hidden=false;
+  $('share').disabled=false;$('credit').hidden=false;$('source').href=item.source;
+  $('credit-name').textContent=' · YouTube';
+  setExpanded($('full').checked);
+  say(item.title+' · Loading YouTube…');
+  youtubePlayback=yt.mount(item,frame,{report:message=>{if(activeNode===frame)say(message);}});
+}
 function show(item, label=''){
   if(!item)return;
   stopMedia(); current=item;
+  if(item.provider==='youtube'){showYouTube(item);return;}
   const video=item.type==='video'; const node=document.createElement(video?'video':'img');
   activeNode=node;
   const isActive=()=>activeNode===node;
@@ -91,6 +115,7 @@ function show(item, label=''){
 }
 function nextRound(){
   cancelVoice();
+  $('try-youtube').hidden=true;
   round++;if(request)request.abort();request=null;
   $('fire').removeAttribute('aria-busy');
   return round;
@@ -127,6 +152,8 @@ async function search(){
   const ticket=nextRound(), query=$('q').value.trim(), selected=mode();
   const ranked=match.rank(query,selected,catalog);
   localQueue=false;
+  const saved=selected!=='gif'&&yt?.match(savedYouTube,query);
+  if(saved){queue([saved]);releaseFile();return;}
   if(ranked.matched){
     // Search itself never plays these alternatives; only an explicit Next can.
     const rest=match.rank('',selected,catalog).items.filter(it=>!ranked.items.includes(it));
@@ -137,8 +164,11 @@ async function search(){
   if(ranked.suppressed||!/[a-z0-9]/.test(match.clean(query))){
     say('No matching reaction. Staying quiet.');return;
   }
+  if(selected!=='gif'&&yt&&navigator.onLine){
+    $('youtube-miss').href=yt.discover(query);$('try-youtube').hidden=false;
+  }
   if(selected==='video'){
-    say('No matching starter video. Live video search is not enabled.');return;
+    say(navigator.onLine&&yt?'No matching starter video. You can search on YouTube.':'No matching starter video.');return;
   }
   if([...query].length>50||!gifKey||!navigator.onLine){
     say('No matching reaction. Staying quiet.');return;
@@ -168,6 +198,7 @@ function random(){
 }
 $('ask').addEventListener('submit',e=>{e.preventDefault();search();});
 $('q').addEventListener('input',()=>{
+  if(yt)$('youtube-search').href=yt.discover($('q').value);
   if(recognition||request){nextRound();say('Ready to search your typed request.');}
 });
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();search();}});
@@ -179,7 +210,7 @@ $('full').onchange=()=>{
 $('exit').onclick=()=>setExpanded(false,true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')setExpanded(false,true);});
 $('next').onclick=next;$('player-next').onclick=next;$('random').onclick=random;
-$('replay').onclick=()=>{const node=stage.querySelector('video');if(node){node.currentTime=0;$('play-sound').onclick?.();}};
+$('replay').onclick=()=>{if(youtubePlayback){youtubePlayback.replay();return;}const node=stage.querySelector('video');if(node){node.currentTime=0;$('play-sound').onclick?.();}};
 $('file').onchange=()=>{
   const file=$('file').files?.[0];if(!file)return;
   $('file').value='';
@@ -219,7 +250,7 @@ $('mic').onclick=()=>{
     if(!clearVoice(r))return;
     const words=e.results?.[e.resultIndex||0]?.[0]?.transcript?.trim();
     if(!words){say('I didn’t catch that. Try again or type it.');return;}
-    $('q').value=words.slice(0,160);search();
+    $('q').value=words.slice(0,160);if(yt)$('youtube-search').href=yt.discover(words);search();
   };
   r.onerror=e=>{
     if(!clearVoice(r))return;
@@ -229,6 +260,37 @@ $('mic').onclick=()=>{
   r.onend=()=>{if(clearVoice(r))say('I didn’t catch that. Try again or type it.');};
   try{r.start();}catch{if(clearVoice(r))say('Couldn’t start voice. Try your keyboard microphone.');}
 };
+if(yt){
+  const msg=text=>{$('yt-message').textContent=text;};
+  const renderSaved=()=>{
+    $('yt-list').replaceChildren();
+    for(const item of savedYouTube){
+      const row=document.createElement('li');
+      const label=document.createElement('span');label.textContent=item.cue+' · '+item.seconds+'s ';
+      const remove=document.createElement('button');remove.type='button';remove.textContent='Remove';
+      remove.setAttribute('aria-label','Remove '+item.cue);
+      remove.onclick=()=>persist(savedYouTube.filter(other=>other.cue!==item.cue),'Removed.');
+      row.append(label);row.append(remove);$('yt-list').append(row);
+    }
+  };
+  function persist(items,message){
+    try{yt.save(localStorage,items);}catch{msg('This browser could not save the reaction.');return false;}
+    savedYouTube=items;renderSaved();msg(message);return true;
+  }
+  $('youtube-search').href=yt.discover($('q').value);
+  $('save-youtube').addEventListener('submit',e=>{
+    e.preventDefault();
+    const item=yt.segment({cue:$('yt-cue').value,url:$('yt-url').value,title:$('yt-title').value,start:$('yt-start').value,end:$('yt-end').value});
+    if(!item){msg('Use a YouTube video link, a phrase and a 5–20 second time range.');return;}
+    const others=savedYouTube.filter(other=>other.cue!==item.cue);
+    if(others.length>=40){msg('Remove a saved reaction first (40 maximum).');return;}
+    persist([item,...others],'Saved on this device. Say or type the exact phrase and use AUTO or VIDEO.');
+  });
+  if(sample)$('yt-sample').onclick=()=>{
+    nextRound();localQueue=false;queue([sample]);releaseFile();
+  };
+  renderSaved();
+}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;$('install').textContent='Install Meme Machine';});
 window.addEventListener('appinstalled',()=>{installEvent=null;$('install').hidden=true;});
 if(matchMedia('(display-mode: standalone)').matches)$('install').hidden=true;

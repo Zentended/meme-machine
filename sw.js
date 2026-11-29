@@ -1,7 +1,7 @@
 'use strict';
-const CACHE='meme-machine-v061-1';
-const OFFLINE_HOME='/assets/0.6.1/shell.html';
-const shell=[OFFLINE_HOME,'/manifest.webmanifest','/privacy.html','/static/app.css','/assets/0.6.1/catalog.js','/assets/0.6.1/matcher.js','/assets/0.6.1/app.js','/static/icons/icon-192.png','/static/icons/icon-512.png','/static/icons/mask-512.png'];
+const CACHE='meme-machine-v062-1';
+const OFFLINE_HOME='/assets/0.6.2/shell.html';
+const shell=[OFFLINE_HOME,'/manifest.webmanifest','/assets/0.6.2/privacy.html','/assets/0.6.2/app.css','/assets/0.6.2/catalog.js','/assets/0.6.2/matcher.js','/assets/0.6.2/app.js','/assets/0.6.2/youtube.js','/static/icons/icon-192.png','/static/icons/icon-512.png','/static/icons/mask-512.png'];
 // Only owned/attributed bundled media. Never cache external provider requests, speech, or user files.
 const clips=['eagle-has-landed','one-small-step','liftoff'];
 const assets=new Set(['/',...shell,...clips.flatMap(x=>['.mp4','.jpg'].map(s=>'/static/media/'+x+s)),'/static/media/landing.gif','/static/media/liftoff.gif']);

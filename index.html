@@ -9,15 +9,16 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/static/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
-<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/assets/0.6.2/app.css">
 <script src="/static/config.js" defer></script>
-<script src="/assets/0.6.1/catalog.js" defer></script>
-<script src="/assets/0.6.1/matcher.js" defer></script>
-<script src="/assets/0.6.1/app.js" defer></script>
+<script src="/assets/0.6.2/catalog.js" defer></script>
+<script src="/assets/0.6.2/matcher.js" defer></script>
+<script src="/assets/0.6.2/youtube.js" defer></script>
+<script src="/assets/0.6.2/app.js" defer></script>
 </head>
 <body>
 <main>
-  <small class="eyebrow">● MEME MACHINE / BUILD 0.6.1</small>
+  <small class="eyebrow">● MEME MACHINE / BUILD 0.6.2</small>
   <h1>North’s Big Red Button</h1>
   <p class="tagline">Maximum comedic impact.</p>
   <form id="ask">
@@ -27,9 +28,11 @@
     <label><input id="full" type="checkbox" checked> Fullscreen on playback</label></div>
     <button id="fire" type="submit">MEME ME</button>
   </form>
+  <p id="try-youtube" class="fine" hidden><a id="youtube-miss" target="_blank" rel="noopener noreferrer">Look for a reaction on YouTube</a></p>
   <section id="screen" aria-label="Meme player">
     <div id="stage"><p>Awaiting input</p></div>
     <div id="player-actions" hidden>
+      <p id="yt-play-help" class="fine" hidden>Use the YouTube player’s Play button if sound doesn’t start. <a id="yt-open" target="_blank" rel="noopener noreferrer">Open on YouTube</a></p>
       <button id="play-sound" type="button" hidden>Tap play for sound</button>
       <button id="replay" type="button" hidden>Replay</button>
       <button id="player-next" type="button">Next</button>
@@ -43,8 +46,26 @@
     <summary>Media setup / local playback</summary>
     <label for="file">Open a GIF or a 5–20 second video from your device</label>
     <input id="file" type="file" accept="image/gif,video/*,.gif,.mp4,.webm,.mov,.m4v">
-    <p class="fine" id="sources">Starter clips use archival NASA footage and audio. If the site has live GIF search enabled, unmatched AUTO and GIF searches can request GIFs from GIPHY. VIDEO uses matching starter clips. No close match stays quiet; use Random to browse the starter catalog.</p>
+    <p class="fine" id="sources">Starter clips use archival NASA footage and audio. If the site has live GIF search enabled, unmatched AUTO and GIF searches can request GIFs from GIPHY. VIDEO uses matching starter clips and saved YouTube cue points. No close match stays quiet; use Random to browse the starter catalog.</p>
   </details>
-  <footer><button id="install" type="button">Install / add to home screen</button><a href="/privacy.html">Privacy</a></footer>
+  <details id="youtube-setup">
+    <summary>Find or save a YouTube reaction</summary>
+    <p class="fine">Search on YouTube, then save the exact cue and the 5–20 seconds you want. Only the cue and timestamps are stored here, not the video.</p>
+    <p><a id="youtube-search" target="_blank" rel="noopener noreferrer">Search YouTube</a></p>
+    <form id="save-youtube">
+      <label for="yt-cue">Phrase to trigger it</label><input id="yt-cue" maxlength="120" required>
+      <label for="yt-url">YouTube video link</label><input id="yt-url" type="url" maxlength="240" required>
+      <label for="yt-title">Label</label><input id="yt-title" maxlength="100" required>
+      <div class="yt-times">
+        <label>Start in seconds <input id="yt-start" type="number" min="0" max="99999" step="1" required></label>
+        <label>End in seconds <input id="yt-end" type="number" min="5" max="99999" step="1" required></label>
+      </div>
+      <button type="submit">Save reaction</button>
+    </form>
+    <p id="yt-message" role="status"></p>
+    <button id="yt-sample" type="button">Try “It’s Alive!” on YouTube</button>
+    <ul id="yt-list" aria-label="Saved YouTube reactions"></ul>
+  </details>
+  <footer><button id="install" type="button">Install / add to home screen</button><a href="/assets/0.6.2/privacy.html">Privacy</a></footer>
 </main>
 </body></html>

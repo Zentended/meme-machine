@@ -21,3 +21,14 @@ a{color:#9bd5ff}details{text-align:left;margin-top:18px}details label{display:bl
 [hidden]{display:none!important}
 
 #stage .giphy-mark,#screen.expanded #stage .giphy-mark{width:150px;max-width:45vw;height:auto;margin-top:8px;border-radius:0}
+
+#stage .youtube-player{display:block;width:100%;min-width:200px;min-height:200px;aspect-ratio:16/9;border:0;border-radius:8px}
+#screen.expanded .youtube-player{max-width:calc(67dvh * 16 / 9);max-height:67dvh;margin:auto}
+#youtube-setup form{display:block}
+#youtube-setup input{box-sizing:border-box;width:100%;font:inherit;padding:8px}
+#youtube-setup button{margin-top:8px}
+#youtube-setup li{margin:.5em 0}
+.yt-times{display:flex;gap:12px}
+.yt-times label{min-width:0;flex:1}
+
+#yt-play-help{flex-basis:100%;margin:0}
