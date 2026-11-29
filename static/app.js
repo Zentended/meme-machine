@@ -6,6 +6,7 @@ const sample=yt?.segment({videoId:'1qNeGSJaQ9Q',cue:"it's alive",title:"It's Ali
 let savedYouTube=[],youtubePlayback=null;
 if(yt){try{savedYouTube=yt.read(localStorage);}catch{}}
 const gifKey=window.MM_CONFIG?.giphyClientKey||'';
+const liveYouTube=window.MM_CONFIG?.youtubeSearchEnabled===true;
 const screen=$('screen'), stage=$('stage');
 let results=[],index=0,current=null,objectUrl=null,request=null,round=0,localQueue=false;
 let activeNode=null, recognition=null, installEvent=null, queueLabel='', matchedCount=0;
@@ -116,6 +117,7 @@ function show(item, label=''){
 function nextRound(){
   cancelVoice();
   $('try-youtube').hidden=true;
+  $('youtube-results').hidden=true;$('youtube-result-list').replaceChildren();
   round++;if(request)request.abort();request=null;
   $('fire').removeAttribute('aria-busy');
   return round;
@@ -148,11 +150,62 @@ async function provider(query,ticket){
     });
   } finally {clearTimeout(timer);if(request===controller)request=null;}
 }
+async function youtubeSearch(query,ticket){
+  const controller=new AbortController();request=controller;
+  const timer=setTimeout(()=>controller.abort(),7000);
+  try{
+    const res=await fetch('/api/youtube-search',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:query}),
+      credentials:'same-origin',cache:'no-store',signal:controller.signal
+    });
+    if(res.status===429)return {error:'quota'};
+    if(!res.ok)return {error:'unavailable'};
+    const body=await res.json();
+    return {items:ticket===round&&Array.isArray(body.items)?body.items:[]};
+  } finally {clearTimeout(timer);if(request===controller)request=null;}
+}
+function youtubeResults(items,query){
+  const rows=items.filter(x=>x&&/^[A-Za-z0-9_-]{11}$/.test(x.videoId)&&typeof x.title==='string'&&x.title);
+  if(!rows.length){say('No in-app YouTube results. You can still search on YouTube.');return;}
+  const queueable=[],list=$('youtube-result-list');
+  for(const x of rows){
+    const row=document.createElement('li');
+    const title=document.createElement('span');title.textContent=x.title;
+    const detail=document.createElement('small');
+    detail.textContent=' · '+(typeof x.channel==='string'?x.channel:'YouTube')+(Number.isInteger(x.seconds)?' · '+x.seconds+'s':'');
+    const source=document.createElement('a');source.target='_blank';source.rel='noopener noreferrer';
+    source.href='https://www.youtube.com/watch?v='+x.videoId;source.textContent='Open on YouTube';
+    row.append(title,detail,document.createElement('br'),source);
+    if(Number.isInteger(x.seconds)&&x.seconds>=5&&x.seconds<=20){
+      const item=yt.segment({videoId:x.videoId,cue:query.slice(0,120),title:x.title,start:0,end:x.seconds});
+      if(item){
+        const play=document.createElement('button');play.type='button';play.textContent='Play here';
+        play.onclick=()=>{cancelVoice();queue(queueable,queueable.indexOf(item),'YouTube search · unverified quote');};
+        row.append(play);queueable.push(item);
+      }
+    }else if(Number.isInteger(x.seconds)&&x.seconds>20){
+      const cue=document.createElement('button');cue.type='button';cue.textContent='Set cue';
+      cue.onclick=()=>{
+        $('youtube-setup').open=true;$('yt-cue').value=query.slice(0,120);$('yt-url').value=source.href;
+        $('yt-title').value=x.title;$('yt-start').value='';$('yt-end').value='';
+        $('yt-start').focus();
+      };
+      row.append(cue);
+    }
+    list.append(row);
+  }
+  $('youtube-result-logo').href=yt.discover(query);
+  $('youtube-results').hidden=false;
+  const needle=match.clean(query);
+  const direct=needle.split(' ').length>=2&&queueable.findIndex(it=>(' '+match.clean(it.title)+' ').includes(' '+needle+' '));
+  if(Number.isInteger(direct)&&direct>=0)queue(queueable,direct,'YouTube search · unverified quote');
+  else say('YouTube results are ready. Pick a clip or set a cue.');
+}
 async function search(){
   const ticket=nextRound(), query=$('q').value.trim(), selected=mode();
   const ranked=match.rank(query,selected,catalog);
   localQueue=false;
-  const saved=selected!=='gif'&&yt?.match(savedYouTube,query);
+  const saved=selected!=='gif'&&yt?.match(sample?[...savedYouTube,sample]:savedYouTube,query);
   if(saved){queue([saved]);releaseFile();return;}
   if(ranked.matched){
     // Search itself never plays these alternatives; only an explicit Next can.
@@ -168,7 +221,19 @@ async function search(){
     $('youtube-miss').href=yt.discover(query);$('try-youtube').hidden=false;
   }
   if(selected==='video'){
-    say(navigator.onLine&&yt?'No matching starter video. You can search on YouTube.':'No matching starter video.');return;
+    if(!liveYouTube||!navigator.onLine||!yt){
+      say(navigator.onLine&&yt?'No matching starter video. You can search on YouTube.':'No matching starter video.');return;
+    }
+    $('fire').setAttribute('aria-busy','true');say('Searching YouTube…');
+    try{
+      const result=await youtubeSearch(query,ticket);
+      if(ticket!==round)return;
+      if(result.error==='quota')say('In-app YouTube search reached its limit. The YouTube search link still works.');
+      else if(result.error)say('In-app YouTube search unavailable. The YouTube search link still works.');
+      else youtubeResults(result.items,query);
+    }catch{if(ticket===round)say('In-app YouTube search unavailable. The YouTube search link still works.');}
+    finally{if(ticket===round)$('fire').removeAttribute('aria-busy');}
+    return;
   }
   if([...query].length>50||!gifKey||!navigator.onLine){
     say('No matching reaction. Staying quiet.');return;

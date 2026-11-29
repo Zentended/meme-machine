@@ -9,26 +9,31 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/static/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
-<link rel="stylesheet" href="/assets/0.6.2/app.css">
+<link rel="stylesheet" href="/assets/0.6.3/app.css">
 <script src="/static/config.js" defer></script>
-<script src="/assets/0.6.2/catalog.js" defer></script>
-<script src="/assets/0.6.2/matcher.js" defer></script>
-<script src="/assets/0.6.2/youtube.js" defer></script>
-<script src="/assets/0.6.2/app.js" defer></script>
+<script src="/assets/0.6.3/catalog.js" defer></script>
+<script src="/assets/0.6.3/matcher.js" defer></script>
+<script src="/assets/0.6.3/youtube.js" defer></script>
+<script src="/assets/0.6.3/app.js" defer></script>
 </head>
 <body>
 <main>
-  <small class="eyebrow">● MEME MACHINE / BUILD 0.6.2</small>
+  <small class="eyebrow">● MEME MACHINE / BUILD 0.6.3</small>
   <h1>North’s Big Red Button</h1>
   <p class="tagline">Maximum comedic impact.</p>
   <form id="ask">
     <label for="q">What just happened?</label>
     <div class="input"><textarea id="q" rows="2" placeholder="We finally got it working…" maxlength="160"></textarea><button id="mic" type="button" aria-label="Speak meme request" aria-pressed="false">🎙</button></div>
-    <div class="choices"><select id="mode" aria-label="Media format"><option value="auto">AUTO</option><option value="gif">GIF</option><option value="video">VIDEO (5–20 seconds)</option></select>
+    <div class="choices"><select id="mode" aria-label="Media format"><option value="auto">AUTO</option><option value="gif">GIF</option><option value="video">VIDEO WITH SOUND (5–20s)</option></select>
     <label><input id="full" type="checkbox" checked> Fullscreen on playback</label></div>
     <button id="fire" type="submit">MEME ME</button>
   </form>
   <p id="try-youtube" class="fine" hidden><a id="youtube-miss" target="_blank" rel="noopener noreferrer">Look for a reaction on YouTube</a></p>
+  <section id="youtube-results" aria-label="YouTube search results" hidden>
+    <a id="youtube-result-logo" rel="noopener noreferrer" target="_blank"><img width="126" alt="Developed with YouTube" src="https://developers.google.com/static/youtube/images/developed-with-youtube-sentence-case-dark.png" referrerpolicy="no-referrer"></a>
+    <p class="fine">Titles are search matches, not verified dialogue. Short results can play here; set a cue point for a longer video.</p>
+    <ul id="youtube-result-list"></ul>
+  </section>
   <section id="screen" aria-label="Meme player">
     <div id="stage"><p>Awaiting input</p></div>
     <div id="player-actions" hidden>
@@ -46,7 +51,7 @@
     <summary>Media setup / local playback</summary>
     <label for="file">Open a GIF or a 5–20 second video from your device</label>
     <input id="file" type="file" accept="image/gif,video/*,.gif,.mp4,.webm,.mov,.m4v">
-    <p class="fine" id="sources">Starter clips use archival NASA footage and audio. If the site has live GIF search enabled, unmatched AUTO and GIF searches can request GIFs from GIPHY. VIDEO uses matching starter clips and saved YouTube cue points. No close match stays quiet; use Random to browse the starter catalog.</p>
+    <p class="fine" id="sources">Starter clips use archival NASA footage and audio. If the site has live GIF search enabled, unmatched AUTO and GIF searches can request GIFs from GIPHY. VIDEO uses starter clips, saved cue points, and in-app YouTube search when enabled. No close match stays quiet; use Random to browse the starter catalog.</p>
   </details>
   <details id="youtube-setup">
     <summary>Find or save a YouTube reaction</summary>
@@ -66,6 +71,6 @@
     <button id="yt-sample" type="button">Try “It’s Alive!” on YouTube</button>
     <ul id="yt-list" aria-label="Saved YouTube reactions"></ul>
   </details>
-  <footer><button id="install" type="button">Install / add to home screen</button><a href="/assets/0.6.2/privacy.html">Privacy</a></footer>
+  <footer><button id="install" type="button">Install / add to home screen</button><a href="/assets/0.6.3/privacy.html">Privacy</a></footer>
 </main>
 </body></html>

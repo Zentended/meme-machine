@@ -32,3 +32,7 @@ a{color:#9bd5ff}details{text-align:left;margin-top:18px}details label{display:bl
 .yt-times label{min-width:0;flex:1}
 
 #yt-play-help{flex-basis:100%;margin:0}
+
+#youtube-results{text-align:left;margin:12px 0;padding:12px;border:1px solid #393947;border-radius:8px}
+#youtube-results li{margin:10px 0}
+#youtube-results li button{margin-left:10px}

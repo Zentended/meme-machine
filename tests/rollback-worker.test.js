@@ -31,9 +31,10 @@ test('versioned boot scripts are cached offline; rollback page scripts bypass th
  const never=()=>{throw new Error('unexpected fetch');};
  for(const script of ['app','matcher','catalog','youtube']){
   const candidate=await go(never,new Response('candidate bytes'),
-    {path:'/assets/0.6.2/'+script+'.js',mode:'cors'});
+    {path:'/assets/0.6.3/'+script+'.js',mode:'cors'});
   assert.equal(await candidate.text(),'candidate bytes');
   assert.equal(go(never,new Response('not the previous preview script'),{path:'/assets/0.6.1/'+script+'.js',mode:'cors'}),undefined);
+  assert.equal(go(never,new Response('not the previous preview script'),{path:'/assets/0.6.2/'+script+'.js',mode:'cors'}),undefined);
   // undefined means the worker didn't intercept the request; the browser goes to the rolled-back server.
   assert.equal(go(never,new Response('not the old script'),{path:'/static/'+script+'.js',mode:'cors'}),undefined);
  }

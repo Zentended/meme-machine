@@ -12,23 +12,23 @@ class Routes(unittest.TestCase):
     def test_shell_and_no_relay(self):
         with self.c.get("/") as r:
             self.assertIn(b"MEME ME", r.data)
-        self.assertEqual(self.c.get("/health").json, {"ok": True, "version": "0.6.2"})
+        self.assertEqual(self.c.get("/health").json, {"ok": True, "version": "0.6.3"})
         self.assertEqual(self.c.get("/api/memes?mode=gif&q=test").status_code, 404)
         with self.c.get("/privacy.html") as r:
             self.assertIn(b"not uploaded", r.data)
     def test_release_paths(self):
         for name in ("app.js", "matcher.js", "catalog.js", "youtube.js", "app.css"):
-            url = f"/assets/0.6.2/{name}"
+            url = f"/assets/0.6.3/{name}"
             with self.c.get(url) as result:
                 self.assertEqual(result.status_code, 200)
                 with self.c.get(f"/static/{name}") as original:
                     self.assertEqual(result.data, original.data)
-        with self.c.get("/assets/0.6.2/shell.html") as result:
-            self.assertIn(b"BUILD 0.6.2", result.data)
-            self.assertIn(b"/assets/0.6.2/app.js", result.data)
-        with self.c.get("/assets/0.6.2/privacy.html") as result:
+        with self.c.get("/assets/0.6.3/shell.html") as result:
+            self.assertIn(b"BUILD 0.6.3", result.data)
+            self.assertIn(b"/assets/0.6.3/app.js", result.data)
+        with self.c.get("/assets/0.6.3/privacy.html") as result:
             self.assertIn(b"YouTube Terms of Service", result.data)
-        self.assertEqual(self.c.get("/assets/0.6.2/unknown.html").status_code, 404)
+        self.assertEqual(self.c.get("/assets/0.6.3/unknown.html").status_code, 404)
 
     def test_only_explicit_public_web_key_is_served(self):
         with patch.dict(os.environ, {"GIPHY_API_KEY": "legacy_server_only"}, clear=True):
