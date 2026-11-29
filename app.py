@@ -3,7 +3,7 @@ import json
 import os
 import re
 from pathlib import Path
-from flask import Flask, Response, send_from_directory
+from flask import Flask, Response, abort, send_from_directory
 
 ROOT = Path(__file__).resolve().parent
 app = Flask(__name__, static_folder=str(ROOT / "static"), static_url_path="/static")
@@ -30,6 +30,16 @@ def privacy():
     return send_from_directory(ROOT, "privacy.html")
 
 
+# Distinct pathnames bypass older cache-first workers during rollout and rollback.
+@app.get("/assets/0.6.1/<name>")
+def release_asset(name):
+    if name == "shell.html":
+        return send_from_directory(ROOT, "index.html")
+    if name not in {"app.js", "matcher.js", "catalog.js"}:
+        abort(404)
+    return send_from_directory(ROOT / "static", name)
+
+
 @app.get("/static/config.js")
 def public_browser_config():
     # Intentionally never read GIPHY_API_KEY, which was used by the old relay.
@@ -45,4 +55,4 @@ def public_browser_config():
 
 @app.get("/health")
 def health():
-    return {"ok": True, "version": "0.6"}
+    return {"ok": True, "version": "0.6.1"}

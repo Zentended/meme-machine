@@ -5,7 +5,7 @@ const catalog=window.MM_CATALOG, match=window.MM_MATCH;
 const gifKey=window.MM_CONFIG?.giphyClientKey||'';
 const screen=$('screen'), stage=$('stage');
 let results=[],index=0,current=null,objectUrl=null,request=null,round=0,localQueue=false;
-let recognition=null, installEvent=null, queueLabel='';
+let activeNode=null, recognition=null, installEvent=null, queueLabel='', matchedCount=0;
 const say=message=>{$('status').textContent=message;};
 const mode=()=>$('mode').value;
 try{$('full').checked=localStorage.getItem('mm-full')!=='false';}catch{}
@@ -19,6 +19,8 @@ function setExpanded(expanded,restore=false){
 }
 function stopMedia(){
   const old=stage.querySelector('video');
+  activeNode=null;
+  $('play-sound').hidden=true;$('play-sound').onclick=null;
   if(old){old.pause();old.removeAttribute('src');old.load();}
   stage.replaceChildren();
   $('player-actions').hidden=true;
@@ -31,22 +33,44 @@ function show(item, label=''){
   if(!item)return;
   stopMedia(); current=item;
   const video=item.type==='video'; const node=document.createElement(video?'video':'img');
+  activeNode=node;
+  const isActive=()=>activeNode===node;
   const prefix=label ? label+' · ' : '';
   const title=prefix+item.title;
+  let durationLabel='';
+  const recovery=$('play-sound');
+  const showStatus=()=>say(title+durationLabel+(recovery.hidden?'':' · Tap play for sound'));
+  const tryPlay=()=>{
+    if(!isActive())return;
+    node.muted=false;
+    node.play().catch(error=>{
+      if(!isActive()||!node.paused)return;
+      if(error?.name==='AbortError')return;
+      if(error?.name==='NotSupportedError'){
+        stopMedia();setExpanded(false,true);say('Could not play this video. Try Next or another file.');return;
+      }
+      recovery.hidden=false;showStatus();
+    });
+  };
   if(video){
-    node.controls=true;node.playsInline=true;node.preload='metadata';node.muted=false;
+    recovery.onclick=tryPlay;
+    node.onplaying=()=>{
+      if(!isActive())return;
+      recovery.hidden=true;showStatus();
+    };
+    node.controls=true;node.playsInline=true;node.preload='auto';node.muted=false;
     if(item.poster)node.poster=item.poster;
     node.onloadedmetadata=()=>{
-      if(current!==item)return;
+      if(!isActive())return;
       if(!Number.isFinite(node.duration)||node.duration<5||node.duration>20){
         stopMedia();setExpanded(false,true);
         say('That video is outside 5–20 seconds. Choose another clip.');return;
       }
-      say(title+' · '+node.duration.toFixed(1)+'s');
+      durationLabel=' · '+node.duration.toFixed(1)+'s';showStatus();
     };
-    node.onended=()=>{if(current===item)say(title+' · Replay or Next');};
+    node.onended=()=>{if(isActive())say(title+' · Replay or Next');};
   } else node.alt=item.title;
-  node.onerror=()=>{if(current===item){stopMedia();setExpanded(false,true);say('Could not play this media. Try Next or another file.');}};
+  node.onerror=()=>{if(isActive()){stopMedia();setExpanded(false,true);say('Could not play this media. Try Next or another file.');}};
   node.src=item.url;
   stage.append(node);
   if(item.provider==='giphy'){
@@ -63,9 +87,10 @@ function show(item, label=''){
   }
   setExpanded($('full').checked);
   say(title);
-  if(video)node.play().catch(()=>{if(current===item&&node.paused) say(title+' · Tap play for sound');});
+  if(video)tryPlay();
 }
 function nextRound(){
+  cancelVoice();
   round++;if(request)request.abort();request=null;
   $('fire').removeAttribute('aria-busy');
   return round;
@@ -73,14 +98,10 @@ function nextRound(){
 function releaseFile(){
   if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null;}
 }
-function queue(items,n=0,label=''){
-  results=items;index=n;queueLabel=label;
+function queue(items,n=0,label='',related=items.length){
+  results=items;index=n;queueLabel=label;matchedCount=related;
   if(items.length)show(items[n],label);
   else{stopMedia();setExpanded(false,true);say('No media found for this format.');}
-}
-function fallback(items,label,previousId=current?.id){
-  const old=items.findIndex(item=>item.id===previousId);
-  queue(items,items.length?(old+1)%items.length:0,label);
 }
 function safeHttps(value,hosts){
   try{const u=new URL(value);return u.protocol==='https:'&&hosts.some(d=>u.hostname===d||u.hostname.endsWith('.'+d))?value:'';}catch{return '';}
@@ -106,27 +127,38 @@ async function search(){
   const ticket=nextRound(), query=$('q').value.trim(), selected=mode();
   const ranked=match.rank(query,selected,catalog);
   localQueue=false;
-  if(ranked.matched||ranked.defaulted||selected==='video'||[...query].length>50||!gifKey||!navigator.onLine){
-    if(ranked.matched||ranked.defaulted)queue(ranked.items);
-    else fallback(ranked.items,'Starter catalog · no close match');
-    releaseFile(); return;
+  if(ranked.matched){
+    // Search itself never plays these alternatives; only an explicit Next can.
+    const rest=match.rank('',selected,catalog).items.filter(it=>!ranked.items.includes(it));
+    queue([...ranked.items,...rest],0,'',ranked.items.length);releaseFile();return;
   }
-  const previousId=current?.id;
-  stopMedia();releaseFile();setExpanded(false);
+  if(ranked.defaulted){queue(ranked.items);releaseFile();return;}
+  results=[];stopMedia();releaseFile();setExpanded(false,true);
+  if(ranked.suppressed||!/[a-z0-9]/.test(match.clean(query))){
+    say('No matching reaction. Staying quiet.');return;
+  }
+  if(selected==='video'){
+    say('No matching starter video. Live video search is not enabled.');return;
+  }
+  if([...query].length>50||!gifKey||!navigator.onLine){
+    say('No matching reaction. Staying quiet.');return;
+  }
   $('fire').setAttribute('aria-busy','true');say('Looking for a reaction…');
   try{
     const items=await provider(query,ticket);
     if(ticket!==round)return;
-    if(items.length)queue(items);else fallback(ranked.items,'Starter catalog · no live results',previousId);
+    if(items.length)queue(items);
+    else say('No matching reaction. Staying quiet.');
   } catch {
-    if(ticket===round)fallback(ranked.items,'Starter catalog · live GIF search unavailable',previousId);
+    if(ticket===round)say('Live GIF search unavailable. No reaction played.');
   } finally {if(ticket===round)$('fire').removeAttribute('aria-busy');}
 }
 function next(){
+  cancelVoice();
   if($('fire').hasAttribute('aria-busy'))return;
   if(!results.length||localQueue){search();return;}
   if(results.length<2){show(results[0],queueLabel);return;}
-  index=(index+1)%results.length;show(results[index],queueLabel);
+  index=(index+1)%results.length;show(results[index],index>=matchedCount?'Starter catalog · browsing':queueLabel);
 }
 function random(){
   nextRound();localQueue=false;
@@ -135,8 +167,11 @@ function random(){
   queue(pool,chosen?pool.indexOf(chosen):0);releaseFile();
 }
 $('ask').addEventListener('submit',e=>{e.preventDefault();search();});
+$('q').addEventListener('input',()=>{
+  if(recognition||request){nextRound();say('Ready to search your typed request.');}
+});
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();search();}});
-$('mode').onchange=()=>{if(current||$('fire').hasAttribute('aria-busy'))search();};
+$('mode').onchange=()=>{if(recognition){cancelVoice();say('Ready to search in this format.');}if(current||$('fire').hasAttribute('aria-busy'))search();};
 $('full').onchange=()=>{
   try{localStorage.setItem('mm-full',String($('full').checked));}catch{}
   if(current)setExpanded($('full').checked);
@@ -144,7 +179,7 @@ $('full').onchange=()=>{
 $('exit').onclick=()=>setExpanded(false,true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')setExpanded(false,true);});
 $('next').onclick=next;$('player-next').onclick=next;$('random').onclick=random;
-$('replay').onclick=()=>{const node=stage.querySelector('video');if(node){node.currentTime=0;node.play().catch(()=>say('Use the video’s play control.'));}};
+$('replay').onclick=()=>{const node=stage.querySelector('video');if(node){node.currentTime=0;$('play-sound').onclick?.();}};
 $('file').onchange=()=>{
   const file=$('file').files?.[0];if(!file)return;
   $('file').value='';
@@ -161,22 +196,38 @@ $('share').onclick=async()=>{
     else say('Use the Original source link to share.');
   }catch(e){if(e.name!=='AbortError')say('Use the Original source link to share.');}
 };
+function clearVoice(r){
+  if(recognition!==r)return false;
+  recognition=null;$('mic').setAttribute('aria-pressed','false');
+  return true;
+}
+function cancelVoice(){
+  const r=recognition;
+  if(r&&clearVoice(r)){try{r.abort();}catch{}}
+}
 $('mic').onclick=()=>{
-  if(recognition){recognition.abort();return;}
+  if(recognition){cancelVoice();say('Voice cancelled.');return;}
   const Voice=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!Voice){$('q').focus();say('In-app voice isn’t available here. Try your keyboard microphone.');return;}
+  nextRound();results=[];localQueue=false;stopMedia();releaseFile();setExpanded(false);
   const r=new Voice(); recognition=r;r.lang='en-US';r.interimResults=false;r.continuous=false;
-  const finish=()=>{if(recognition===r){recognition=null;$('mic').setAttribute('aria-pressed','false');}};
-  let terminal=false;
-  r.onstart=()=>{$('mic').setAttribute('aria-pressed','true');say('Listening…');};
+  r.onstart=()=>{
+    if(recognition!==r)return;
+    $('mic').setAttribute('aria-pressed','true');say('Listening…');
+  };
   r.onresult=e=>{
-    terminal=true;const words=e.results?.[e.resultIndex||0]?.[0]?.transcript?.trim();
+    if(!clearVoice(r))return;
+    const words=e.results?.[e.resultIndex||0]?.[0]?.transcript?.trim();
     if(!words){say('I didn’t catch that. Try again or type it.');return;}
     $('q').value=words.slice(0,160);search();
   };
-  r.onerror=e=>{terminal=true;finish();if(e.error!=='aborted')say('Voice unavailable ('+e.error+'). Try your keyboard microphone.');else say('Voice cancelled.');};
-  r.onend=()=>{finish();if(!terminal)say('I didn’t catch that. Try again or type it.');};
-  try{r.start();}catch{finish();say('Couldn’t start voice. Try your keyboard microphone.');}
+  r.onerror=e=>{
+    if(!clearVoice(r))return;
+    if(e.error!=='aborted')say('Voice unavailable ('+e.error+'). Try your keyboard microphone.');
+    else say('Voice cancelled.');
+  };
+  r.onend=()=>{if(clearVoice(r))say('I didn’t catch that. Try again or type it.');};
+  try{r.start();}catch{if(clearVoice(r))say('Couldn’t start voice. Try your keyboard microphone.');}
 };
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;$('install').textContent='Install Meme Machine';});
 window.addEventListener('appinstalled',()=>{installEvent=null;$('install').hidden=true;});

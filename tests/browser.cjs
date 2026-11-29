@@ -92,7 +92,7 @@ const mobile={viewport:{width:412,height:915},deviceScaleFactor:1,isMobile:true,
     providerAvailable=false;
     await mock.locator('#q').fill('different awkward reaction');
     await mock.locator('#fire').click();
-    await mock.waitForFunction(()=>document.querySelector('#status').textContent.includes('live GIF search unavailable'));
+    await mock.waitForFunction(()=>document.querySelector('#status').textContent.includes('Live GIF search unavailable'));
     assert.equal(urls.length,2);
     assert.deepEqual(errors,[]);
     await ext.close();
@@ -121,6 +121,6 @@ const mobile={viewport:{width:412,height:915},deviceScaleFactor:1,isMobile:true,
       await listing.locator('video').evaluate(v=>v.pause());
       await listing.screenshot({path:path.join(path.dirname(process.env.MM_SCREENSHOT),'02-fullscreen.png')});
     }
-    console.log('PASS: mobile viewport, playback, format, fullscreen, replay, next, random, simulated voice, installability, offline media/range, file picker, direct provider mock and fallback.');
+    console.log('PASS: mobile viewport, playback, format, fullscreen, replay, next, random, simulated voice, installability, offline media/range, file picker, direct provider mock and graceful outage.');
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

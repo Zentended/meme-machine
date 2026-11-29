@@ -1,11 +1,11 @@
 # North’s Big Red Button · Meme Machine 0.6
 
-**0.6 candidate. Not yet deployed.** Keeps the existing design, starter pack and key-free operation. It does not restore the legacy server relay. The 0.6 source stages browser-side GIPHY configuration and clearer, non-repeating starter fallback.
+**0.6.1 integration candidate. Not deployed.** Keeps the original button, bundled sounds and browser-direct GIF search. It does not restore the legacy server relay or enable live Clips search.
 
 ## What works without a provider
 
 - Five reactions to start: three real Apollo 11 excerpts with original audio (about 10, 12 and 13 seconds) and two GIF loops. Credit and source travel with each result. Use “we finally got it working,” “big first step,” or “let’s go.”
-- Typed or supported browser speech input goes directly to a match, without a second button press after speaking. Matching is local, phrase-based and intentionally narrow. An unmatched request is labeled as a starter-catalog fallback, not a successful context match.
+- Typed or supported browser speech input goes directly to a match, without a second button press after speaking. Matching is local, phrase-based and intentionally narrow. An unmatched nonempty request stays quiet if there is no applicable provider result. Random deliberately browses starter media. Older microphone callbacks cannot overwrite a newer request.
 - Format filtering, Next with wraparound, non-repeating Random when possible, fullscreen in-page overlay, source sharing, replay and device-file playback. Videos are restricted to 5–20 seconds; each plays once, and if the browser blocks sound autoplay, tap the player.
 - Standalone web-app setup: manifest, icons, install prompt or menu instructions, cache of the app and bundled media after an initial connected visit. No caching of GIPHY media or voice. No user key entry.
 - The separate offline HTML preview uses the same starter media and controls, but it disables in-app voice, provider search and install. Browser support for opening downloaded HTML varies; the preview does not require an account or hosting.

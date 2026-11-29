@@ -1,9 +1,10 @@
 'use strict';
-const CACHE='meme-machine-v06-2';
-const shell=['/','/manifest.webmanifest','/privacy.html','/static/app.css','/static/catalog.js','/static/matcher.js','/static/app.js','/static/icons/icon-192.png','/static/icons/icon-512.png','/static/icons/mask-512.png'];
+const CACHE='meme-machine-v061-1';
+const OFFLINE_HOME='/assets/0.6.1/shell.html';
+const shell=[OFFLINE_HOME,'/manifest.webmanifest','/privacy.html','/static/app.css','/assets/0.6.1/catalog.js','/assets/0.6.1/matcher.js','/assets/0.6.1/app.js','/static/icons/icon-192.png','/static/icons/icon-512.png','/static/icons/mask-512.png'];
 // Only owned/attributed bundled media. Never cache external provider requests, speech, or user files.
 const clips=['eagle-has-landed','one-small-step','liftoff'];
-const assets=new Set([...shell,...clips.flatMap(x=>['.mp4','.jpg'].map(s=>'/static/media/'+x+s)),'/static/media/landing.gif','/static/media/liftoff.gif']);
+const assets=new Set(['/',...shell,...clips.flatMap(x=>['.mp4','.jpg'].map(s=>'/static/media/'+x+s)),'/static/media/landing.gif','/static/media/liftoff.gif']);
 const bundled=[...assets].filter(path=>path.startsWith('/static/media/'));
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const c=await caches.open(CACHE);
@@ -14,9 +15,10 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
  await self.skipWaiting();
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
+ // Switch clients to this worker before removing assets for the previous one.
+ await self.clients.claim();
  const keys=await caches.keys();
  await Promise.all(keys.filter(k=>k.startsWith('meme-machine-')&&k!==CACHE).map(k=>caches.delete(k)));
- await self.clients.claim();
 })()));
 async function rangeResponse(req,cached){
  if(!cached)return fetch(req);
@@ -54,7 +56,7 @@ self.addEventListener('fetch',event=>{
    let live, offline;
    try{live=await fetch(req,{cache:'no-store'});}catch{}
    if(live&&live.status<500)return live;
-   offline=await c.match('/');
+   offline=await c.match(OFFLINE_HOME);
    if(offline)return offline;
    return live||Response.error();
   }
