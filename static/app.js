@@ -5,6 +5,13 @@ const catalog=window.MM_CATALOG, match=window.MM_MATCH;
 const screen=$('screen'), stage=$('stage');
 let results=[],index=0,current=null,objectUrl=null,request=null,round=0,localQueue=false;
 let recognition=null, installEvent=null;
+let audioUnlocked=false;
+function unlockAudio(){
+  // Only a genuine user gesture can grant audible playback on restrictive browsers.
+  audioUnlocked=true;
+  const video=stage.querySelector('video');
+  if(video&&video.paused){video.muted=false;video.play().catch(()=>{});}
+}
 const say=message=>{$('status').textContent=message;};
 const mode=()=>$('mode').value;
 try{$('full').checked=localStorage.getItem('mm-full')!=='false';}catch{}
@@ -33,7 +40,8 @@ function show(item, label=''){
   const prefix=label ? label+' · ' : '';
   const title=prefix+item.title;
   if(video){
-    node.controls=true;node.playsInline=true;node.preload='metadata';node.muted=false;
+    node.controls=true;node.playsInline=true;node.preload='auto';node.muted=false;
+    node.autoplay=true;
     if(item.poster)node.poster=item.poster;
     node.onloadedmetadata=()=>{
       if(current!==item)return;
@@ -62,7 +70,17 @@ function show(item, label=''){
   }
   setExpanded($('full').checked);
   say(title);
-  if(video)node.play().catch(()=>{if(current===item&&node.paused) say(title+' · Tap play for sound');});
+  if(video){
+    const attempt=()=>{
+      if(current!==item||!node.isConnected||!node.paused)return;
+      node.muted=false;
+      node.play().catch(()=>{
+        if(current===item&&node.paused)say(title+' · Browser blocked sound autoplay. Tap the video to play with audio.');
+      });
+    };
+    attempt();
+    node.addEventListener('canplay',attempt,{once:true});
+  }
 }
 function nextRound(){
   round++;if(request)request.abort();request=null;
@@ -127,7 +145,7 @@ function random(){
   const chosen=match.pick(pool,current?.id);
   queue(pool,chosen?pool.indexOf(chosen):0);releaseFile();
 }
-$('ask').addEventListener('submit',e=>{e.preventDefault();search();});
+$('ask').addEventListener('submit',e=>{e.preventDefault();unlockAudio();search();});
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();search();}});
 $('mode').onchange=()=>{if(current||$('fire').hasAttribute('aria-busy'))search();};
 $('full').onchange=()=>{
@@ -136,7 +154,7 @@ $('full').onchange=()=>{
 };
 $('exit').onclick=()=>setExpanded(false,true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')setExpanded(false,true);});
-$('next').onclick=next;$('player-next').onclick=next;$('random').onclick=random;
+$('next').onclick=()=>{unlockAudio();next();};$('player-next').onclick=()=>{unlockAudio();next();};$('random').onclick=()=>{unlockAudio();random();};
 $('replay').onclick=()=>{const node=stage.querySelector('video');if(node){node.currentTime=0;node.play().catch(()=>say('Use the video’s play control.'));}};
 $('file').onchange=()=>{
   const file=$('file').files?.[0];if(!file)return;
@@ -155,6 +173,7 @@ $('share').onclick=async()=>{
   }catch(e){if(e.name!=='AbortError')say('Use the Original source link to share.');}
 };
 $('mic').onclick=()=>{
+  unlockAudio();
   if(recognition){recognition.abort();return;}
   const Voice=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!Voice){$('q').focus();say('In-app voice isn’t available here. Try your keyboard microphone.');return;}
